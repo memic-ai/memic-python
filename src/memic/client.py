@@ -76,7 +76,9 @@ class Memic:
                 "No API key provided. Pass api_key parameter or set MEMIC_API_KEY env var."
             )
 
-        self.base_url = (base_url or os.environ.get("MEMIC_BASE_URL") or self.DEFAULT_BASE_URL).rstrip("/")
+        self.base_url = (
+            base_url or os.environ.get("MEMIC_BASE_URL") or self.DEFAULT_BASE_URL
+        ).rstrip("/")
         self.timeout = timeout
         self._org_id: Optional[str] = None
         self._project_id: Optional[str] = None
