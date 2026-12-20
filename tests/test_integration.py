@@ -9,7 +9,7 @@ Run:
   MEMIC_API_KEY=mk_live_... MEMIC_BASE_URL=http://localhost:8000/api/v1 pytest tests/test_integration.py -v
 
   # Against QA (Pied Piper Inc → Tech companies → production env)
-  MEMIC_API_KEY=mk_live_LiUZIrtv5BCBiLjMkaCkUPBtJtNrjeYkJhf4RivxHEM MEMIC_BASE_URL=https://memic-backend-qa.up.railway.app/api/v1 pytest tests/test_integration.py -v
+  MEMIC_API_KEY=mk_live_LiUZIrtv5BCBiLjMkaCkUPBtJtNrjeYkJhf4RivxHEM MEMIC_BASE_URL=https://qa-api.memic.ai/api/v1 pytest tests/test_integration.py -v
 
   # Against production (the default base URL, https://api.memic.ai/api/v1)
   MEMIC_API_KEY=mk_live_iNNiDnAUdZUAy-Vo47ur5ouTKii6_Oej4LFUwk5VWZM pytest tests/test_integration.py -v
