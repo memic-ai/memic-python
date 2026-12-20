@@ -11,8 +11,11 @@ import requests
 from ._version import __version__
 from .exceptions import APIError, AuthenticationError, MemicError, NotFoundError
 from .types import (
+    ChatResponse,
+    Citation,
     ColumnInfo,
     File,
+    FileList,
     FileStatus,
     MetadataFilters,
     Project,
@@ -46,7 +49,7 @@ class Memic:
         ... )
     """
 
-    DEFAULT_BASE_URL = "https://memic-backend-prod.up.railway.app/api/v1"
+    DEFAULT_BASE_URL = "https://api.memic.ai/api/v1"
     DEFAULT_TIMEOUT = 30
     DEFAULT_POLL_INTERVAL = 2.0
     DEFAULT_POLL_TIMEOUT = 300
@@ -73,7 +76,9 @@ class Memic:
                 "No API key provided. Pass api_key parameter or set MEMIC_API_KEY env var."
             )
 
-        self.base_url = (base_url or os.environ.get("MEMIC_BASE_URL") or self.DEFAULT_BASE_URL).rstrip("/")
+        self.base_url = (
+            base_url or os.environ.get("MEMIC_BASE_URL") or self.DEFAULT_BASE_URL
+        ).rstrip("/")
         self.timeout = timeout
         self._org_id: Optional[str] = None
         self._project_id: Optional[str] = None
@@ -90,7 +95,7 @@ class Memic:
         """Fetch org/project/environment context from the API key (once)."""
         if self._org_id is not None:
             return
-        response = self._request("GET", "/sdk/me")
+        response = self._request("GET", "/me")
         self._org_id = str(response["organization_id"])
         if response.get("project_id"):
             self._project_id = str(response["project_id"])
@@ -194,7 +199,7 @@ class Memic:
             >>> for p in projects:
             ...     print(f"{p.name}: {p.id}")
         """
-        response = self._request("GET", "/sdk/projects")
+        response = self._request("GET", "/projects")
         if isinstance(response, list):
             return [Project(**p) for p in response]
         return []
@@ -264,7 +269,7 @@ class Memic:
 
         init_response = self._request(
             "POST",
-            "/sdk/files/init",
+            "/files/init",
             json=init_payload,
         )
 
@@ -288,7 +293,7 @@ class Memic:
         # Step 3: Confirm upload
         confirm_response = self._request(
             "POST",
-            f"/sdk/files/{file_id}/confirm",
+            f"/files/{file_id}/confirm",
         )
 
         file = File(**self._normalize_file_response(confirm_response))
@@ -319,7 +324,7 @@ class Memic:
         """
         response = self._request(
             "GET",
-            f"/sdk/files/{file_id}/status",
+            f"/files/{file_id}/status",
         )
         return File(**self._normalize_file_response(response))
 
@@ -416,13 +421,123 @@ class Memic:
 
         response = self._request(
             "POST",
-            "/sdk/search",
+            "/search",
             json=payload,
         )
 
-        # Parse nested results structure
-        results_data = response.get("results", {})
+        results = self._parse_results(response.get("results", {}))
+        return SearchResults(
+            query=response.get("query", query),
+            results=results,
+            routing=self._parse_routing(response.get("routing")),
+            total_results=response.get("total_results", len(results.semantic)),
+            search_time_ms=response.get("search_time_ms", 0.0),
+        )
 
+    def chat(
+        self,
+        question: str,
+        file_ids: Optional[List[str]] = None,
+        top_k: int = 5,
+        min_score: float = 0.2,
+    ) -> ChatResponse:
+        """Ask a question and get an answer grounded in your documents and databases.
+
+        Memic routes the question to documents, a connected database, or both,
+        retrieves the relevant context and generates the answer.
+
+        Args:
+            question: The question to answer (max 1000 characters).
+            file_ids: Optional list of file IDs to restrict document context to.
+            top_k: Number of document chunks to use as context (default: 5, max: 20).
+            min_score: Minimum similarity score for document chunks (default: 0.2).
+
+        Returns:
+            ChatResponse with the answer, citations and routing details.
+
+        Example:
+            >>> response = client.chat("What were the key findings?")
+            >>> print(response.answer)
+        """
+        payload: Dict[str, Any] = {
+            "question": question,
+            "top_k": top_k,
+            "min_score": min_score,
+        }
+        if file_ids:
+            payload["file_ids"] = file_ids
+
+        response = self._request("POST", "/chat", json=payload)
+
+        citations = [
+            Citation(
+                chunk_id=str(c.get("chunk_id", "")),
+                file_id=str(c.get("file_id", "")),
+                file_name=c.get("file_name", ""),
+                chunk_index=c.get("chunk_index", 0),
+                page_number=c.get("page_number"),
+                content_snippet=c.get("content_snippet", ""),
+                score=c.get("score", 0.0),
+            )
+            for c in response.get("citations", [])
+        ]
+        return ChatResponse(
+            question=response.get("question", question),
+            answer=response.get("answer", ""),
+            citations=citations,
+            routing=self._parse_routing(response.get("routing")),
+            results=self._parse_results(response.get("results") or {}),
+            model=response.get("model", ""),
+            total_chunks_used=response.get("total_chunks_used", 0),
+            search_time_ms=response.get("search_time_ms", 0.0),
+            generation_time_ms=response.get("generation_time_ms", 0.0),
+        )
+
+    def list_files(self, page: int = 1, page_size: int = 50) -> FileList:
+        """List files in the API key's environment, newest first.
+
+        Args:
+            page: Page number, starting at 1.
+            page_size: Files per page (default: 50, max: 100).
+
+        Returns:
+            FileList with the files on this page and pagination totals.
+
+        Example:
+            >>> for f in client.list_files():
+            ...     print(f.original_filename, f.status)
+        """
+        response = self._request("GET", "/files", params={"page": page, "page_size": page_size})
+        items = []
+        for item in response.get("items", []):
+            fields = self._normalize_file_response(item)
+            # List items don't carry project_id; files belong to the API key's project
+            fields["project_id"] = str(item.get("project_id") or self._project_id or "")
+            items.append(File(**fields))
+        return FileList(
+            items=items,
+            total=response.get("total", len(items)),
+            page=response.get("page", page),
+            page_size=response.get("page_size", page_size),
+            total_pages=response.get("total_pages", 0),
+        )
+
+    def delete_file(self, file_id: str) -> None:
+        """Delete a file and its indexed content.
+
+        Args:
+            file_id: ID of the file to delete.
+
+        Raises:
+            NotFoundError: If the file doesn't exist in this environment.
+
+        Example:
+            >>> client.delete_file(file.id)
+        """
+        self._request("DELETE", f"/files/{file_id}")
+
+    def _parse_results(self, results_data: Dict[str, Any]) -> ResultsContainer:
+        """Parse the nested semantic/structured results returned by search and chat."""
         # Parse semantic/document results
         semantic_results = [
             SearchResult(
@@ -461,28 +576,22 @@ class Memic:
                 rows=structured_data.get("rows", []),
             )
 
-        # Parse routing information
-        routing = None
-        if response.get("routing"):
-            routing_data = response["routing"]
-            routing = SearchRouting(
-                route=routing_data.get("route", "semantic"),
-                reasoning=routing_data.get("reasoning"),
-                connector_id=routing_data.get("connector_id"),
-                connector_name=routing_data.get("connector_name"),
-                sql_generated=routing_data.get("sql_generated"),
-                sql_explanation=routing_data.get("sql_explanation"),
-            )
+        return ResultsContainer(
+            semantic=semantic_results,
+            structured=structured_result,
+        )
 
-        return SearchResults(
-            query=response.get("query", query),
-            results=ResultsContainer(
-                semantic=semantic_results,
-                structured=structured_result,
-            ),
-            routing=routing,
-            total_results=response.get("total_results", len(semantic_results)),
-            search_time_ms=response.get("search_time_ms", 0.0),
+    def _parse_routing(self, routing_data: Optional[Dict[str, Any]]) -> Optional[SearchRouting]:
+        """Parse routing details (which source answered and why)."""
+        if not routing_data:
+            return None
+        return SearchRouting(
+            route=routing_data.get("route", "semantic"),
+            reasoning=routing_data.get("reasoning"),
+            connector_id=routing_data.get("connector_id"),
+            connector_name=routing_data.get("connector_name"),
+            sql_generated=routing_data.get("sql_generated"),
+            sql_explanation=routing_data.get("sql_explanation"),
         )
 
     def get_prompt(self, name: str) -> Prompt:
@@ -509,7 +618,7 @@ class Memic:
             >>> message = prompt.render(topic="Memic", lang="en")
             >>> # pass `message` to your LLM of choice
         """
-        response = self._request("GET", f"/sdk/prompts/{name}")
+        response = self._request("GET", f"/prompts/{name}")
         return Prompt(**response)
 
     def _normalize_file_response(self, response: Dict[str, Any]) -> Dict[str, Any]:

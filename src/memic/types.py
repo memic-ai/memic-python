@@ -7,7 +7,6 @@ from typing import Any, Dict, Iterator, List, Mapping, Optional
 
 from pydantic import BaseModel, Field
 
-
 _PROMPT_VAR_RE = re.compile(r"\{\{\s*(\w+)\s*\}\}")
 
 
@@ -142,7 +141,9 @@ class StructuredResult(BaseModel):
     """Structured query results with schema metadata."""
 
     columns: List[ColumnInfo] = Field(default_factory=list, description="Column metadata")
-    rows: List[Dict[str, Any]] = Field(default_factory=list, description="Result rows as key-value objects")
+    rows: List[Dict[str, Any]] = Field(
+        default_factory=list, description="Result rows as key-value objects"
+    )
 
     def __len__(self) -> int:
         """Return number of rows."""
@@ -165,7 +166,9 @@ class SearchRouting(BaseModel):
     reasoning: Optional[str] = Field(None, description="Explanation of routing decision")
     connector_id: Optional[str] = Field(None, description="Database connector ID if structured")
     connector_name: Optional[str] = Field(None, description="Database connector name")
-    sql_generated: Optional[str] = Field(None, description="Generated SQL query for structured search")
+    sql_generated: Optional[str] = Field(
+        None, description="Generated SQL query for structured search"
+    )
     sql_explanation: Optional[str] = Field(None, description="Explanation of the generated SQL")
 
 
@@ -191,8 +194,12 @@ class SearchResult(BaseModel):
 class ResultsContainer(BaseModel):
     """Container for all result types (semantic and structured)."""
 
-    semantic: List[SearchResult] = Field(default_factory=list, description="Semantic search results")
-    structured: Optional[StructuredResult] = Field(None, description="Structured query results with schema")
+    semantic: List[SearchResult] = Field(
+        default_factory=list, description="Semantic search results"
+    )
+    structured: Optional[StructuredResult] = Field(
+        None, description="Structured query results with schema"
+    )
 
 
 class SearchResults(BaseModel):
@@ -217,7 +224,7 @@ class SearchResults(BaseModel):
     model_config = {"arbitrary_types_allowed": True}
 
     query: str
-    results: ResultsContainer = Field(default_factory=ResultsContainer)
+    results: ResultsContainer = Field(default_factory=lambda: ResultsContainer(structured=None))
     routing: Optional[SearchRouting] = None
     total_results: int = 0
     search_time_ms: float = 0.0
@@ -253,6 +260,63 @@ class SearchResults(BaseModel):
     def has_documents(self) -> bool:
         """Check if results include document data."""
         return len(self.results.semantic) > 0
+
+
+class Citation(BaseModel):
+    """A document chunk the chat answer was grounded on."""
+
+    chunk_id: str
+    file_id: str
+    file_name: str
+    chunk_index: int = 0
+    page_number: Optional[int] = None
+    content_snippet: str = ""
+    score: float = 0.0
+
+
+class ChatResponse(BaseModel):
+    """Answer to a chat question, with the sources it used.
+
+    Example:
+        >>> response = client.chat("Who manages the Orvane Bay warehouse?")
+        >>> print(response.answer)
+        >>> for c in response.citations:
+        ...     print(f"- {c.file_name} (page {c.page_number})")
+    """
+
+    question: str
+    answer: str
+    citations: List[Citation] = Field(default_factory=list)
+    routing: Optional[SearchRouting] = None
+    results: ResultsContainer = Field(default_factory=lambda: ResultsContainer(structured=None))
+    model: str = ""
+    total_chunks_used: int = 0
+    search_time_ms: float = 0.0
+    generation_time_ms: float = 0.0
+
+
+class FileList(BaseModel):
+    """One page of files in the API key's environment.
+
+    Example:
+        >>> page = client.list_files(page=1, page_size=20)
+        >>> for f in page:
+        ...     print(f.original_filename, f.status)
+    """
+
+    items: List[File] = Field(default_factory=list)
+    total: int = 0
+    page: int = 1
+    page_size: int = 50
+    total_pages: int = 0
+
+    def __iter__(self) -> Iterator[File]:  # type: ignore[override]
+        """Allow iterating directly over the files on this page."""
+        return iter(self.items)
+
+    def __len__(self) -> int:
+        """Return number of files on this page."""
+        return len(self.items)
 
 
 class PromptVariableMissingError(ValueError):

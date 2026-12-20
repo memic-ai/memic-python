@@ -97,7 +97,7 @@ class TestOrgIdFetch:
         """org_id is fetched from API on first access."""
         responses.add(
             responses.GET,
-            f"{base_url}/sdk/me",
+            f"{base_url}/me",
             json={"organization_id": org_id, "organization_name": "Test Org"},
             status=200,
         )
@@ -112,7 +112,7 @@ class TestOrgIdFetch:
         """org_id is cached after first fetch."""
         responses.add(
             responses.GET,
-            f"{base_url}/sdk/me",
+            f"{base_url}/me",
             json={"organization_id": org_id},
             status=200,
         )
@@ -135,7 +135,7 @@ class TestListProjects:
         """list_projects returns list of Project objects."""
         responses.add(
             responses.GET,
-            f"{base_url}/sdk/projects",
+            f"{base_url}/projects",
             json=[
                 {"id": "proj-1", "name": "Project 1", "organization_id": org_id, "is_active": True},
                 {"id": "proj-2", "name": "Project 2", "organization_id": org_id, "is_active": True},
@@ -162,7 +162,7 @@ class TestUploadFile:
         # Setup mocks
         responses.add(
             responses.POST,
-            f"{base_url}/sdk/files/init",
+            f"{base_url}/files/init",
             json={
                 "file_id": file_id,
                 "upload_url": "https://storage.example.com/upload",
@@ -177,7 +177,7 @@ class TestUploadFile:
         )
         responses.add(
             responses.POST,
-            f"{base_url}/sdk/files/{file_id}/confirm",
+            f"{base_url}/files/{file_id}/confirm",
             json={
                 "id": file_id,
                 "name": "test.pdf",
@@ -227,7 +227,7 @@ class TestGetFileStatus:
         """get_file_status returns File object."""
         responses.add(
             responses.GET,
-            f"{base_url}/sdk/files/{file_id}/status",
+            f"{base_url}/files/{file_id}/status",
             json={
                 "id": file_id,
                 "name": "test.pdf",
@@ -260,7 +260,7 @@ class TestSearch:
         """search returns SearchResults with matching chunks."""
         responses.add(
             responses.POST,
-            f"{base_url}/sdk/search",
+            f"{base_url}/search",
             json={
                 "query": "test query",
                 "results": {
@@ -308,7 +308,7 @@ class TestSearch:
         """search passes metadata filters correctly."""
         responses.add(
             responses.POST,
-            f"{base_url}/sdk/search",
+            f"{base_url}/search",
             json={"query": "test", "results": {"semantic": []}, "total_results": 0, "search_time_ms": 50.0},
             status=200,
         )
@@ -332,7 +332,7 @@ class TestSearch:
         """SearchResults is iterable."""
         responses.add(
             responses.POST,
-            f"{base_url}/sdk/search",
+            f"{base_url}/search",
             json={
                 "query": "test",
                 "results": {
@@ -363,7 +363,7 @@ class TestExceptionHandling:
         """401 response raises AuthenticationError."""
         responses.add(
             responses.GET,
-            f"{base_url}/sdk/me",
+            f"{base_url}/me",
             json={"detail": "Invalid API key"},
             status=401,
         )
@@ -377,7 +377,7 @@ class TestExceptionHandling:
         """403 response raises AuthenticationError."""
         responses.add(
             responses.GET,
-            f"{base_url}/sdk/me",
+            f"{base_url}/me",
             json={"detail": "Access denied"},
             status=403,
         )
@@ -393,7 +393,7 @@ class TestExceptionHandling:
         """404 response raises NotFoundError."""
         responses.add(
             responses.GET,
-            f"{base_url}/sdk/files/nonexistent/status",
+            f"{base_url}/files/nonexistent/status",
             json={"detail": "File not found"},
             status=404,
         )
@@ -407,7 +407,7 @@ class TestExceptionHandling:
         """500 response raises APIError."""
         responses.add(
             responses.GET,
-            f"{base_url}/sdk/me",
+            f"{base_url}/me",
             json={"detail": "Internal server error"},
             status=500,
         )
@@ -477,7 +477,7 @@ class TestGetPrompt:
         """get_prompt returns a Prompt object parsed from the API response."""
         responses.add(
             responses.GET,
-            f"{base_url}/sdk/prompts/summarizer",
+            f"{base_url}/prompts/summarizer",
             json={
                 "name": "summarizer",
                 "body": "Summarize {{topic}} in {{lang}}",
@@ -502,7 +502,7 @@ class TestGetPrompt:
         """get_prompt raises NotFoundError when the prompt doesn't exist."""
         responses.add(
             responses.GET,
-            f"{base_url}/sdk/prompts/missing",
+            f"{base_url}/prompts/missing",
             json={"detail": "Prompt 'missing' not found"},
             status=404,
         )
@@ -571,3 +571,135 @@ class TestGetPrompt:
         )
         values = {"topic": "Memic", "lang": "en"}
         assert prompt.render(**values) == "Summarize Memic in en"
+
+
+class TestChat:
+    """Tests for chat method."""
+
+    @responses.activate
+    def test_chat_returns_answer_and_citations(self, client: Memic, base_url: str) -> None:
+        """chat posts the question and parses answer, citations and routing."""
+        responses.add(
+            responses.POST,
+            f"{base_url}/chat",
+            json={
+                "question": "Who manages the warehouse?",
+                "answer": "Ilsa Moravec [Source 1].",
+                "citations": [{
+                    "chunk_id": "c1", "file_id": "f1", "file_name": "memo.docx",
+                    "chunk_index": 0, "page_number": 1, "content_snippet": "Its manager is Ilsa", "score": 0.71,
+                }],
+                "total_chunks_used": 1,
+                "search_time_ms": 120.0,
+                "generation_time_ms": 900.0,
+                "model": "gpt-4o-mini",
+                "routing": {"route": "semantic", "reasoning": "Jev: documents (p=0.92)"},
+                "results": {"semantic": [], "structured": None},
+            },
+            status=200,
+        )
+
+        response = client.chat("Who manages the warehouse?", file_ids=["f1"])
+
+        body = responses.calls[0].request.body
+        assert b'"question": "Who manages the warehouse?"' in body
+        assert b'"file_ids": ["f1"]' in body
+        assert response.answer == "Ilsa Moravec [Source 1]."
+        assert response.citations[0].file_name == "memo.docx"
+        assert response.citations[0].page_number == 1
+        assert response.routing is not None and response.routing.route == "semantic"
+
+    @responses.activate
+    def test_chat_structured_answer(self, client: Memic, base_url: str) -> None:
+        """chat exposes database rows when the question was routed to a connector."""
+        responses.add(
+            responses.POST,
+            f"{base_url}/chat",
+            json={
+                "question": "How many materials?",
+                "answer": "There are 52.",
+                "citations": [],
+                "search_time_ms": 3000.0,
+                "generation_time_ms": 500.0,
+                "model": "gpt-4o-mini",
+                "routing": {"route": "structured", "connector_name": "Trading DB",
+                            "sql_generated": "SELECT COUNT(*) FROM packaging_materials"},
+                "results": {"semantic": [], "structured": {
+                    "columns": [{"name": "count", "type": "integer"}], "rows": [{"count": 52}]}},
+            },
+            status=200,
+        )
+
+        response = client.chat("How many materials?")
+
+        assert response.routing is not None
+        assert response.routing.sql_generated == "SELECT COUNT(*) FROM packaging_materials"
+        assert response.results.structured is not None
+        assert response.results.structured.rows == [{"count": 52}]
+
+
+class TestListFiles:
+    """Tests for list_files method."""
+
+    @responses.activate
+    def test_list_files_paginates(self, client: Memic, base_url: str, project_id: str) -> None:
+        """list_files passes pagination and fills project_id from the API key context."""
+        responses.add(
+            responses.GET,
+            f"{base_url}/me",
+            json={"organization_id": "org-1", "project_id": project_id, "environment_slug": "production"},
+            status=200,
+        )
+        responses.add(
+            responses.GET,
+            f"{base_url}/files",
+            json={
+                "items": [{
+                    "id": "f1", "name": "a.pdf", "original_filename": "a.pdf", "size": 10,
+                    "mime_type": "application/pdf", "status": "ready", "total_chunks": 3,
+                }],
+                "total": 41, "page": 2, "page_size": 20, "total_pages": 3,
+            },
+            status=200,
+        )
+
+        assert client.project_id == project_id
+        page = client.list_files(page=2, page_size=20)
+
+        assert "page=2" in responses.calls[1].request.url
+        assert "page_size=20" in responses.calls[1].request.url
+        assert page.total == 41 and page.total_pages == 3
+        assert len(page) == 1
+        file = list(page)[0]
+        assert file.status == FileStatus.READY
+        assert file.project_id == project_id
+
+
+class TestDeleteFile:
+    """Tests for delete_file method."""
+
+    @responses.activate
+    def test_delete_file(self, client: Memic, base_url: str, file_id: str) -> None:
+        """delete_file sends DELETE and accepts 204."""
+        responses.add(responses.DELETE, f"{base_url}/files/{file_id}", status=204)
+
+        assert client.delete_file(file_id) is None
+        assert responses.calls[0].request.method == "DELETE"
+
+    @responses.activate
+    def test_delete_missing_file_raises_not_found(self, client: Memic, base_url: str, file_id: str) -> None:
+        """delete_file raises NotFoundError for unknown files."""
+        responses.add(responses.DELETE, f"{base_url}/files/{file_id}", json={"detail": "File not found"}, status=404)
+
+        with pytest.raises(NotFoundError):
+            client.delete_file(file_id)
+
+
+class TestDefaults:
+    """Tests for default configuration."""
+
+    def test_default_base_url_is_public_api(self, api_key: str) -> None:
+        """Without overrides the client talks to api.memic.ai."""
+        with patch.dict(os.environ, {}, clear=True):
+            client = Memic(api_key=api_key)
+        assert client.base_url == "https://api.memic.ai/api/v1"
