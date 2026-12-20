@@ -1,6 +1,6 @@
 ---
 name: memic-sdk
-version: 1.0.0
+version: 1.1.0
 description: Context engineering platform for AI agents. Upload documents, search with semantic + structured queries, and inject relevant context into LLM prompts. Supports RAG, Text2SQL, hybrid search, metadata filters, and multi-tenant isolation. Use this skill to integrate Memic into any AI agent, copilot, or application that needs grounded context from documents and databases.
 homepage: https://app.memic.ai
 metadata:
@@ -11,12 +11,7 @@ metadata:
       env:
         - MEMIC_API_KEY
       bins:
-        - python3
-    install:
-      - kind: uv
-        package: memic
-        bins:
-          - python3
+        - pip
 ---
 
 # Memic — Context Engineering SDK
@@ -231,13 +226,22 @@ if results.has_structured:
 ### Chat (RAG with built-in LLM)
 
 ```python
-response = client._request(
-    "POST", "/sdk/chat",
-    json={"question": "What are the Q4 results?", "top_k": 5, "min_score": 0.5}
-)
-print(response["answer"])
-print(f"Citations: {response['citations']}")
-print(f"Model: {response['model']}")
+response = client.chat("What are the Q4 results?", top_k=5, min_score=0.5)
+print(response.answer)
+for c in response.citations:
+    print(f"- {c.file_name} (page {c.page_number}, score {c.score:.2f})")
+print(f"Answered from: {response.routing.route if response.routing else 'documents'}")
+```
+
+### List & Delete Files
+
+```python
+page = client.list_files(page=1, page_size=50)
+print(f"{page.total} files")
+for f in page:
+    print(f.id, f.original_filename, f.status)
+
+client.delete_file(file_id)  # removes the file and its indexed content
 ```
 
 ## Integration Patterns

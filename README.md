@@ -89,7 +89,7 @@ client = Memic(
 ```python
 client = Memic(
     api_key: str = None,        # Uses MEMIC_API_KEY env var if not provided
-    base_url: str = None,       # Default: https://api.memic.ai
+    base_url: str = None,       # Default: https://api.memic.ai/api/v1
     timeout: int = 30           # Request timeout in seconds
 )
 ```
@@ -130,6 +130,32 @@ Search for content across documents.
 | `top_k` | int | 10 | Number of results |
 | `min_score` | float | 0.7 | Minimum similarity score |
 | `filters` | MetadataFilters | None | Metadata filters |
+
+#### `chat(question, ...) -> ChatResponse`
+
+Ask a question and get an answer grounded in your documents and connected databases. Memic decides whether to use documents, a database, or both.
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `question` | str | required | The question (max 1000 characters) |
+| `file_ids` | List[str] | None | Limit document context to specific files |
+| `top_k` | int | 5 | Document chunks used as context (max 20) |
+| `min_score` | float | 0.2 | Minimum similarity score for chunks |
+
+```python
+response = client.chat("What were the key findings?")
+print(response.answer)
+for c in response.citations:
+    print(c.file_name, c.page_number)
+```
+
+#### `list_files(page=1, page_size=50) -> FileList`
+
+List files in your API key's environment, one page at a time. Iterate the result to get `File` objects; `total` and `total_pages` give pagination totals.
+
+#### `delete_file(file_id) -> None`
+
+Delete a file and its indexed content. Raises `NotFoundError` if the file doesn't exist.
 
 ### Types
 

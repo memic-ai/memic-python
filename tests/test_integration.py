@@ -11,8 +11,8 @@ Run:
   # Against QA (Pied Piper Inc → Tech companies → production env)
   MEMIC_API_KEY=mk_live_LiUZIrtv5BCBiLjMkaCkUPBtJtNrjeYkJhf4RivxHEM MEMIC_BASE_URL=https://memic-backend-qa.up.railway.app/api/v1 pytest tests/test_integration.py -v
 
-  # Against production
-  MEMIC_API_KEY=mk_live_iNNiDnAUdZUAy-Vo47ur5ouTKii6_Oej4LFUwk5VWZM MEMIC_BASE_URL=https://memic-backend-prod.up.railway.app/api/v1 pytest tests/test_integration.py -v
+  # Against production (the default base URL, https://api.memic.ai/api/v1)
+  MEMIC_API_KEY=mk_live_iNNiDnAUdZUAy-Vo47ur5ouTKii6_Oej4LFUwk5VWZM pytest tests/test_integration.py -v
 
 All tests are skipped automatically if MEMIC_API_KEY is not set,
 so running `pytest` in CI without the env var is safe.
@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pytest
 
-from memic import Memic, SearchResults
+from memic import ChatResponse, FileList, Memic, NotFoundError, SearchResults
 
 # Skip entire module if no API key is configured
 pytestmark = pytest.mark.skipif(
@@ -40,7 +40,7 @@ def client() -> Memic:
 
 
 class TestSDKMe:
-    """Test /sdk/me context resolution."""
+    """Test /me context resolution."""
 
     def test_context_resolves(self, client: Memic) -> None:
         """API key resolves org, project, and environment."""
@@ -49,8 +49,8 @@ class TestSDKMe:
         assert client.environment_slug in ("staging", "production")
 
     def test_response_shape(self, client: Memic) -> None:
-        """Verify /sdk/me returns all expected fields."""
-        response = client._request("GET", "/sdk/me")
+        """Verify /me returns all expected fields."""
+        response = client._request("GET", "/me")
         expected_fields = [
             "organization_id",
             "project_id",
@@ -59,13 +59,13 @@ class TestSDKMe:
         ]
         for field in expected_fields:
             assert field in response, (
-                f"Missing field '{field}' in /sdk/me response. "
+                f"Missing field '{field}' in /me response. "
                 f"Got keys: {list(response.keys())}"
             )
 
 
 class TestSDKProjects:
-    """Test /sdk/projects."""
+    """Test /projects."""
 
     def test_list_projects(self, client: Memic) -> None:
         """Lists at least one project."""
@@ -78,7 +78,7 @@ class TestSDKProjects:
 
 
 class TestSDKSearch:
-    """Test /sdk/search."""
+    """Test /search."""
 
     def test_search_returns_results(self, client: Memic) -> None:
         """Search returns a SearchResults object."""
@@ -102,69 +102,44 @@ class TestSDKSearch:
 
 
 class TestSDKChat:
-    """Test /sdk/chat endpoint."""
+    """Test /chat."""
 
     def test_chat_returns_answer(self, client: Memic) -> None:
-        """Chat returns a response with an answer field."""
-        response = client._request(
-            "POST",
-            "/sdk/chat",
-            json={"question": "What is this about?", "top_k": 3, "min_score": 0.0},
-        )
-        assert "answer" in response, (
-            f"Missing 'answer' field in /sdk/chat response. "
-            f"Got keys: {list(response.keys())}"
-        )
-        assert isinstance(response["answer"], str)
-        assert len(response["answer"]) > 0, "Chat answer is empty"
-
-        # Verify other expected response fields
-        assert "question" in response
-        assert "citations" in response
-        assert "model" in response
+        """Chat returns an answer with routing details."""
+        response = client.chat("What is this about?", top_k=3, min_score=0.0)
+        assert isinstance(response, ChatResponse)
+        assert response.answer, "Chat answer is empty"
+        assert response.question == "What is this about?"
+        assert response.model
+        assert response.routing is not None, "Chat response has no routing info"
 
 
 class TestSDKFiles:
-    """Test /sdk/files list and status endpoints."""
+    """Test /files list and status."""
 
     def test_list_files(self, client: Memic) -> None:
-        """List files returns paginated response shape."""
-        response = client._request(
-            "GET",
-            "/sdk/files",
-            params={"page": 1, "page_size": 5},
-        )
-        expected_fields = ["items", "total", "page", "page_size", "total_pages"]
-        for field in expected_fields:
-            assert field in response, (
-                f"Missing field '{field}' in /sdk/files response. "
-                f"Got keys: {list(response.keys())}"
-            )
-        assert isinstance(response["items"], list)
-        assert response["page"] == 1
-        assert response["page_size"] == 5
+        """list_files returns one page with pagination totals."""
+        page = client.list_files(page=1, page_size=5)
+        assert isinstance(page, FileList)
+        assert page.page == 1
+        assert page.page_size == 5
+        assert len(page) <= 5
+        assert page.total >= len(page)
 
     def test_get_file_status(self, client: Memic) -> None:
         """Get file status for a known file (from list)."""
-        files_response = client._request(
-            "GET",
-            "/sdk/files",
-            params={"page": 1, "page_size": 1},
-        )
-        if files_response["total"] == 0:
+        page = client.list_files(page=1, page_size=1)
+        if page.total == 0:
             pytest.skip("No files in environment — cannot test file status")
 
-        file_id = files_response["items"][0]["id"]
-        status_response = client._request("GET", f"/sdk/files/{file_id}/status")
-        assert "id" in status_response, (
-            f"Missing 'id' in file status response. "
-            f"Got keys: {list(status_response.keys())}"
-        )
-        assert "status" in status_response
+        file_id = page.items[0].id
+        status = client.get_file_status(file_id)
+        assert status.id == file_id
+        assert status.status is not None
 
 
 class TestSDKFileLifecycle:
-    """Test /sdk/files (init → upload → confirm → status → delete)."""
+    """Test /files (init → upload → confirm → status → delete)."""
 
     def test_upload_and_delete(self, client: Memic) -> None:
         """Full file lifecycle: upload a small file, wait for ready, then delete."""
@@ -192,7 +167,9 @@ class TestSDKFileLifecycle:
             assert status.id == file.id
 
             # Clean up — delete the file
-            client._request("DELETE", f"/sdk/files/{file.id}")
+            client.delete_file(file.id)
+            with pytest.raises(NotFoundError):
+                client.get_file_status(file.id)
 
         finally:
             Path(temp_path).unlink(missing_ok=True)

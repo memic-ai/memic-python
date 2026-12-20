@@ -255,6 +255,63 @@ class SearchResults(BaseModel):
         return len(self.results.semantic) > 0
 
 
+class Citation(BaseModel):
+    """A document chunk the chat answer was grounded on."""
+
+    chunk_id: str
+    file_id: str
+    file_name: str
+    chunk_index: int = 0
+    page_number: Optional[int] = None
+    content_snippet: str = ""
+    score: float = 0.0
+
+
+class ChatResponse(BaseModel):
+    """Answer to a chat question, with the sources it used.
+
+    Example:
+        >>> response = client.chat("Who manages the Orvane Bay warehouse?")
+        >>> print(response.answer)
+        >>> for c in response.citations:
+        ...     print(f"- {c.file_name} (page {c.page_number})")
+    """
+
+    question: str
+    answer: str
+    citations: List[Citation] = Field(default_factory=list)
+    routing: Optional[SearchRouting] = None
+    results: ResultsContainer = ResultsContainer(structured=None)
+    model: str = ""
+    total_chunks_used: int = 0
+    search_time_ms: float = 0.0
+    generation_time_ms: float = 0.0
+
+
+class FileList(BaseModel):
+    """One page of files in the API key's environment.
+
+    Example:
+        >>> page = client.list_files(page=1, page_size=20)
+        >>> for f in page:
+        ...     print(f.original_filename, f.status)
+    """
+
+    items: List[File] = Field(default_factory=list)
+    total: int = 0
+    page: int = 1
+    page_size: int = 50
+    total_pages: int = 0
+
+    def __iter__(self) -> Iterator[File]:  # type: ignore[override]
+        """Allow iterating directly over the files on this page."""
+        return iter(self.items)
+
+    def __len__(self) -> int:
+        """Return number of files on this page."""
+        return len(self.items)
+
+
 class PromptVariableMissingError(ValueError):
     """Raised by Prompt.render() when a {{variable}} has no value.
 

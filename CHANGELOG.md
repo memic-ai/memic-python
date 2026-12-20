@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-20
+
+### Added
+
+- `chat()` — ask a question and get an answer grounded in your documents and databases, with `citations` and `routing` (returns `ChatResponse`)
+- `list_files()` — paginated list of files in the API key's environment (returns `FileList`, iterable)
+- `delete_file()` — delete a file and its indexed content
+- `ChatResponse`, `Citation` and `FileList` types
+
+### Changed
+
+- Default base URL is now `https://api.memic.ai/api/v1` (was the Railway hostname). Same backend; override with `base_url` or `MEMIC_BASE_URL` as before.
+- Requests use the canonical `/api/v1/*` paths instead of `/api/v1/sdk/*`. The backend serves both.
+
 ## [0.2.0] - 2026-02-04
 
 ### Changed
