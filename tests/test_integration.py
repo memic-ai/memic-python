@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pytest
 
-from memic import ChatResponse, FileList, Memic, NotFoundError, SearchResults
+from memic import FileList, Memic, NotFoundError, SearchResults
 
 # Skip entire module if no API key is configured
 pytestmark = pytest.mark.skipif(
@@ -99,19 +99,6 @@ class TestSDKSearch:
         assert isinstance(results_strict, SearchResults)
         # With min_score=0.99 we expect very few or no results
         assert results_strict.total_results >= 0
-
-
-class TestSDKChat:
-    """Test /chat."""
-
-    def test_chat_returns_answer(self, client: Memic) -> None:
-        """Chat returns an answer with routing details."""
-        response = client.chat("What is this about?", top_k=3, min_score=0.0)
-        assert isinstance(response, ChatResponse)
-        assert response.answer, "Chat answer is empty"
-        assert response.question == "What is this about?"
-        assert response.model
-        assert response.routing is not None, "Chat response has no routing info"
 
 
 class TestSDKFiles:

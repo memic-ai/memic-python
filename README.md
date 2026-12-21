@@ -36,7 +36,7 @@ results = client.search(
     query="key findings about climate change",
     project_id="your-project-id",
     top_k=10,
-    min_score=0.7,
+    min_score=0.2,
     filters=MetadataFilters(
         reference_id="TG_G1_Math",
         page_range=PageRange(gte=1, lte=50)
@@ -127,27 +127,9 @@ Search for content across documents.
 | `query` | str | required | Search query |
 | `project_id` | str | None | Limit to project |
 | `file_ids` | List[str] | None | Limit to specific files |
-| `top_k` | int | 10 | Number of results |
-| `min_score` | float | 0.7 | Minimum similarity score |
+| `top_k` | int | API default (10) | Number of results |
+| `min_score` | float | API default (0.2) | Minimum similarity score (relevant matches typically score 0.3–0.6) |
 | `filters` | MetadataFilters | None | Metadata filters |
-
-#### `chat(question, ...) -> ChatResponse`
-
-Ask a question and get an answer grounded in your documents and connected databases. Memic decides whether to use documents, a database, or both.
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `question` | str | required | The question (max 1000 characters) |
-| `file_ids` | List[str] | None | Limit document context to specific files |
-| `top_k` | int | 5 | Document chunks used as context (max 20) |
-| `min_score` | float | 0.2 | Minimum similarity score for chunks |
-
-```python
-response = client.chat("What were the key findings?")
-print(response.answer)
-for c in response.citations:
-    print(c.file_name, c.page_number)
-```
 
 #### `list_files(page=1, page_size=50) -> FileList`
 
