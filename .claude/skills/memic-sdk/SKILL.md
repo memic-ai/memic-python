@@ -1,7 +1,7 @@
 ---
 name: memic-sdk
 version: 1.1.0
-description: Knowledge base and company brain for AI agents. Give OpenClaw, Claude Code or any LLM agent grounded answers from your documents (PDF, Word, slides, spreadsheets) and your databases (PostgreSQL/MySQL) through one search API, with sources, page numbers and per-team isolation. Use it for RAG, team or company knowledge bases, agent context and long-term facts, and cutting token costs by retrieving only what's relevant.
+description: Shared memory and company brain for all your AI agents. One memory every agent — OpenClaw, Claude Code, or your own — reads from, built from your documents (PDF, Word, slides, spreadsheets) and databases (PostgreSQL/MySQL), with sources, page numbers and per-team isolation. Use it for agent memory, team or company knowledge bases, RAG, and cutting token costs by retrieving only what's relevant.
 homepage: https://docs.memic.ai
 metadata:
   openclaw:
@@ -14,27 +14,28 @@ metadata:
         - pip
 ---
 
-# Memic — Knowledge Base & Company Brain for AI Agents
+# Memic — Shared Memory & Company Brain for AI Agents
 
 ## What is Memic?
 
-Memic is the **brain your agents read from**: one place that holds your team's or company's knowledge — documents and databases — and answers "what do we know about X?" with the exact passages or rows, plus where they came from.
+Memic is **shared memory for your agents**: one brain that holds your team's or company's knowledge — documents and databases — and that **every agent you run** can ask "what do we know about X?", getting back the exact passages or rows plus where they came from. Run five agents or fifty: they all remember the same facts, from the same source.
 
 Instead of stuffing whole files into an agent's context window (slow, expensive, hits token limits), the agent asks Memic and gets back only the relevant pieces. Memic handles ingestion, parsing, chunking, embedding, vector storage and query routing as a managed service.
 
 **What it does today**:
+- **One memory across all your agents** — every agent using the same API key (environment) shares the same knowledge; add a document once and every agent can recall it.
 - **Document knowledge base** — Upload PDFs, Word, PowerPoint, Excel, TXT, Markdown and more. Search returns ranked passages with file name, page number and score.
 - **Database answers** — Connect PostgreSQL or MySQL; ask in plain English, get the matching rows back.
 - **One search, auto-routed** — Memic decides per question whether to search documents, a database, or both.
-- **Isolated brains per team, customer or environment** — every API key is bound to one organization, project and environment, so knowledge never leaks across them. No IDs in your calls.
+- **Separate memories per team, customer or environment** — every API key is bound to one organization, project and environment, so knowledge never leaks across them. No IDs in your calls.
 - **Filters** — by file, reference ID, page range, category or document type.
 - **Managed prompts** — keep system prompts in Memic and fetch the live version at runtime.
 
 **Coming soon**:
-- **Agent memory** — `remember()` / `recall()` for facts agents learn while working, scoped to one agent, one user, or the whole team, searchable alongside your documents.
+- **Agents writing to shared memory** — `remember()` / `recall()` so facts one agent learns are available to every agent: scoped to one agent, one user, or the whole team, and searchable alongside your documents. One agent learns, every agent knows.
 - **MCP server** — use Memic as a tool from any MCP client (OpenClaw, Claude Code, and others) without the SDK.
 
-**When to use this skill**: Giving an agent access to company or team knowledge, building a RAG pipeline or knowledge base, answering questions from documents and databases with sources, setting up the Memic SDK, uploading documents, connecting a database, or cutting LLM token costs by replacing raw context with targeted retrieval.
+**When to use this skill**: Giving one or many agents a shared memory of company or team knowledge, building a RAG pipeline or knowledge base, answering questions from documents and databases with sources, setting up the Memic SDK, uploading documents, connecting a database, or cutting LLM token costs by replacing raw context with targeted retrieval.
 
 ## Quick Start
 
