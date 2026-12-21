@@ -1,7 +1,7 @@
 ---
 name: memic-sdk
 version: 1.1.0
-description: Knowledge base and company brain for AI agents. Give OpenClaw, Claude Code or any LLM agent grounded answers from your documents (PDF, Word, slides, spreadsheets) and your databases (PostgreSQL/MySQL via text-to-SQL) through one search API, with sources, page numbers and per-team isolation. Use it for RAG, team or company knowledge bases, agent context and long-term facts, and cutting token costs by retrieving only what's relevant.
+description: Knowledge base and company brain for AI agents. Give OpenClaw, Claude Code or any LLM agent grounded answers from your documents (PDF, Word, slides, spreadsheets) and your databases (PostgreSQL/MySQL) through one search API, with sources, page numbers and per-team isolation. Use it for RAG, team or company knowledge bases, agent context and long-term facts, and cutting token costs by retrieving only what's relevant.
 homepage: https://docs.memic.ai
 metadata:
   openclaw:
@@ -24,7 +24,7 @@ Instead of stuffing whole files into an agent's context window (slow, expensive,
 
 **What it does today**:
 - **Document knowledge base** — Upload PDFs, Word, PowerPoint, Excel, TXT, Markdown and more. Search returns ranked passages with file name, page number and score.
-- **Database answers (text-to-SQL)** — Connect PostgreSQL or MySQL; ask in plain English, get rows back plus the SQL that produced them.
+- **Database answers** — Connect PostgreSQL or MySQL; ask in plain English, get the matching rows back.
 - **One search, auto-routed** — Memic decides per question whether to search documents, a database, or both.
 - **Isolated brains per team, customer or environment** — every API key is bound to one organization, project and environment, so knowledge never leaks across them. No IDs in your calls.
 - **Filters** — by file, reference ID, page range, category or document type.
@@ -34,7 +34,7 @@ Instead of stuffing whole files into an agent's context window (slow, expensive,
 - **Agent memory** — `remember()` / `recall()` for facts agents learn while working, scoped to one agent, one user, or the whole team, searchable alongside your documents.
 - **MCP server** — use Memic as a tool from any MCP client (OpenClaw, Claude Code, and others) without the SDK.
 
-**When to use this skill**: Giving an agent access to company or team knowledge, building a RAG pipeline or knowledge base, answering questions from documents and databases with sources, setting up the Memic SDK, uploading documents, connecting a database for text-to-SQL, or cutting LLM token costs by replacing raw context with targeted retrieval.
+**When to use this skill**: Giving an agent access to company or team knowledge, building a RAG pipeline or knowledge base, answering questions from documents and databases with sources, setting up the Memic SDK, uploading documents, connecting a database, or cutting LLM token costs by replacing raw context with targeted retrieval.
 
 ## Quick Start
 
@@ -71,7 +71,7 @@ for r in results:
 "What type of data will you be searching?"
 
 1. **Unstructured (Documents)** — PDFs, Word docs, text files → semantic vector search
-2. **Structured (Databases)** — PostgreSQL/MySQL → natural language to SQL
+2. **Structured (Databases)** — PostgreSQL/MySQL → plain-English questions answered from your tables
 3. **Hybrid** — Both document search and database queries via a single API
 
 ## Prerequisites
@@ -214,7 +214,7 @@ if results.has_documents:
     for r in results.results.semantic:
         print(f"[Doc] {r.file_name}: {r.content[:100]}")
 
-# Database results (Text2SQL)
+# Database results
 if results.has_structured:
     print(f"SQL: {results.routing.sql_generated}")
     for row in results.results.structured.rows:

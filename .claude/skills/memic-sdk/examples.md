@@ -66,7 +66,7 @@ client = Memic()
 
 results = client.search(query="Top 10 customers by revenue")
 
-# Memic auto-routes: documents → semantic search, databases → Text2SQL
+# Memic auto-routes each question to documents, a database, or both
 if results.routing:
     print(f"Route: {results.routing.route}")  # "semantic", "structured", or "hybrid"
 
