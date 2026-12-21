@@ -262,39 +262,6 @@ class SearchResults(BaseModel):
         return len(self.results.semantic) > 0
 
 
-class Citation(BaseModel):
-    """A document chunk the chat answer was grounded on."""
-
-    chunk_id: str
-    file_id: str
-    file_name: str
-    chunk_index: int = 0
-    page_number: Optional[int] = None
-    content_snippet: str = ""
-    score: float = 0.0
-
-
-class ChatResponse(BaseModel):
-    """Answer to a chat question, with the sources it used.
-
-    Example:
-        >>> response = client.chat("Who manages the Orvane Bay warehouse?")
-        >>> print(response.answer)
-        >>> for c in response.citations:
-        ...     print(f"- {c.file_name} (page {c.page_number})")
-    """
-
-    question: str
-    answer: str
-    citations: List[Citation] = Field(default_factory=list)
-    routing: Optional[SearchRouting] = None
-    results: ResultsContainer = Field(default_factory=lambda: ResultsContainer(structured=None))
-    model: str = ""
-    total_chunks_used: int = 0
-    search_time_ms: float = 0.0
-    generation_time_ms: float = 0.0
-
-
 class FileList(BaseModel):
     """One page of files in the API key's environment.
 

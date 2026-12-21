@@ -4,8 +4,6 @@ from ._version import __version__
 from .client import Memic
 from .exceptions import APIError, AuthenticationError, MemicError, NotFoundError
 from .types import (
-    ChatResponse,
-    Citation,
     ColumnInfo,
     File,
     FileList,
@@ -28,8 +26,6 @@ __all__ = [
     # Client
     "Memic",
     # Types
-    "ChatResponse",
-    "Citation",
     "ColumnInfo",
     "File",
     "FileList",

@@ -223,16 +223,6 @@ if results.has_structured:
         print(f"[DB] {row}")
 ```
 
-### Chat (RAG with built-in LLM)
-
-```python
-response = client.chat("What are the Q4 results?", top_k=5)
-print(response.answer)
-for c in response.citations:
-    print(f"- {c.file_name} (page {c.page_number}, score {c.score:.2f})")
-print(f"Answered from: {response.routing.route if response.routing else 'documents'}")
-```
-
 ### List & Delete Files
 
 ```python

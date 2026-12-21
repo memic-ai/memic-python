@@ -131,24 +131,6 @@ Search for content across documents.
 | `min_score` | float | API default (0.2) | Minimum similarity score (relevant matches typically score 0.3–0.6) |
 | `filters` | MetadataFilters | None | Metadata filters |
 
-#### `chat(question, ...) -> ChatResponse`
-
-Ask a question and get an answer grounded in your documents and connected databases. Memic decides whether to use documents, a database, or both.
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `question` | str | required | The question (max 1000 characters) |
-| `file_ids` | List[str] | None | Limit document context to specific files |
-| `top_k` | int | API default (5) | Document chunks used as context (max 20) |
-| `min_score` | float | API default (0.2) | Minimum similarity score for chunks |
-
-```python
-response = client.chat("What were the key findings?")
-print(response.answer)
-for c in response.citations:
-    print(c.file_name, c.page_number)
-```
-
 #### `list_files(page=1, page_size=50) -> FileList`
 
 List files in your API key's environment, one page at a time. Iterate the result to get `File` objects; `total` and `total_pages` give pagination totals.

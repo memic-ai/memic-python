@@ -11,8 +11,6 @@ import requests
 from ._version import __version__
 from .exceptions import APIError, AuthenticationError, MemicError, NotFoundError
 from .types import (
-    ChatResponse,
-    Citation,
     ColumnInfo,
     File,
     FileList,
@@ -436,67 +434,6 @@ class Memic:
             search_time_ms=response.get("search_time_ms", 0.0),
         )
 
-    def chat(
-        self,
-        question: str,
-        file_ids: Optional[List[str]] = None,
-        top_k: Optional[int] = None,
-        min_score: Optional[float] = None,
-    ) -> ChatResponse:
-        """Ask a question and get an answer grounded in your documents and databases.
-
-        Memic routes the question to documents, a connected database, or both,
-        retrieves the relevant context and generates the answer.
-
-        Args:
-            question: The question to answer (max 1000 characters).
-            file_ids: Optional list of file IDs to restrict document context to.
-            top_k: Number of document chunks to use as context (max 20). Omit to use
-                the API default (5).
-            min_score: Minimum similarity score for document chunks. Omit to use the
-                API default (0.2).
-
-        Returns:
-            ChatResponse with the answer, citations and routing details.
-
-        Example:
-            >>> response = client.chat("What were the key findings?")
-            >>> print(response.answer)
-        """
-        payload: Dict[str, Any] = {"question": question}
-        if top_k is not None:
-            payload["top_k"] = top_k
-        if min_score is not None:
-            payload["min_score"] = min_score
-        if file_ids:
-            payload["file_ids"] = file_ids
-
-        response = self._request("POST", "/chat", json=payload)
-
-        citations = [
-            Citation(
-                chunk_id=str(c.get("chunk_id", "")),
-                file_id=str(c.get("file_id", "")),
-                file_name=c.get("file_name", ""),
-                chunk_index=c.get("chunk_index", 0),
-                page_number=c.get("page_number"),
-                content_snippet=c.get("content_snippet", ""),
-                score=c.get("score", 0.0),
-            )
-            for c in response.get("citations", [])
-        ]
-        return ChatResponse(
-            question=response.get("question", question),
-            answer=response.get("answer", ""),
-            citations=citations,
-            routing=self._parse_routing(response.get("routing")),
-            results=self._parse_results(response.get("results") or {}),
-            model=response.get("model", ""),
-            total_chunks_used=response.get("total_chunks_used", 0),
-            search_time_ms=response.get("search_time_ms", 0.0),
-            generation_time_ms=response.get("generation_time_ms", 0.0),
-        )
-
     def list_files(self, page: int = 1, page_size: int = 50) -> FileList:
         """List files in the API key's environment, newest first.
 
@@ -541,7 +478,7 @@ class Memic:
         self._request("DELETE", f"/files/{file_id}")
 
     def _parse_results(self, results_data: Dict[str, Any]) -> ResultsContainer:
-        """Parse the nested semantic/structured results returned by search and chat."""
+        """Parse the nested semantic/structured results returned by search."""
         # Parse semantic/document results
         semantic_results = [
             SearchResult(

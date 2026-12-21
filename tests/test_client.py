@@ -574,71 +574,6 @@ class TestGetPrompt:
         assert prompt.render(**values) == "Summarize Memic in en"
 
 
-class TestChat:
-    """Tests for chat method."""
-
-    @responses.activate
-    def test_chat_returns_answer_and_citations(self, client: Memic, base_url: str) -> None:
-        """chat posts the question and parses answer, citations and routing."""
-        responses.add(
-            responses.POST,
-            f"{base_url}/chat",
-            json={
-                "question": "Who manages the warehouse?",
-                "answer": "Ilsa Moravec [Source 1].",
-                "citations": [{
-                    "chunk_id": "c1", "file_id": "f1", "file_name": "memo.docx",
-                    "chunk_index": 0, "page_number": 1, "content_snippet": "Its manager is Ilsa", "score": 0.71,
-                }],
-                "total_chunks_used": 1,
-                "search_time_ms": 120.0,
-                "generation_time_ms": 900.0,
-                "model": "gpt-4o-mini",
-                "routing": {"route": "semantic", "reasoning": "Jev: documents (p=0.92)"},
-                "results": {"semantic": [], "structured": None},
-            },
-            status=200,
-        )
-
-        response = client.chat("Who manages the warehouse?", file_ids=["f1"])
-
-        body = responses.calls[0].request.body
-        assert b'"question": "Who manages the warehouse?"' in body
-        assert b'"file_ids": ["f1"]' in body
-        assert response.answer == "Ilsa Moravec [Source 1]."
-        assert response.citations[0].file_name == "memo.docx"
-        assert response.citations[0].page_number == 1
-        assert response.routing is not None and response.routing.route == "semantic"
-
-    @responses.activate
-    def test_chat_structured_answer(self, client: Memic, base_url: str) -> None:
-        """chat exposes database rows when the question was routed to a connector."""
-        responses.add(
-            responses.POST,
-            f"{base_url}/chat",
-            json={
-                "question": "How many materials?",
-                "answer": "There are 52.",
-                "citations": [],
-                "search_time_ms": 3000.0,
-                "generation_time_ms": 500.0,
-                "model": "gpt-4o-mini",
-                "routing": {"route": "structured", "connector_name": "Trading DB",
-                            "sql_generated": "SELECT COUNT(*) FROM packaging_materials"},
-                "results": {"semantic": [], "structured": {
-                    "columns": [{"name": "count", "type": "integer"}], "rows": [{"count": 52}]}},
-            },
-            status=200,
-        )
-
-        response = client.chat("How many materials?")
-
-        assert response.routing is not None
-        assert response.routing.sql_generated == "SELECT COUNT(*) FROM packaging_materials"
-        assert response.results.structured is not None
-        assert response.results.structured.rows == [{"count": 52}]
-
-
 class TestListFiles:
     """Tests for list_files method."""
 
@@ -719,12 +654,3 @@ class TestSearchDefaults:
 
         assert json.loads(responses.calls[0].request.body) == {"query": "who is anushree"}
         assert json.loads(responses.calls[1].request.body) == {"query": "who is anushree", "top_k": 3, "min_score": 0.5}
-
-    @responses.activate
-    def test_chat_omits_unset_params_so_api_defaults_apply(self, client: Memic, base_url: str) -> None:
-        """chat() only sends top_k/min_score when the caller sets them."""
-        responses.add(responses.POST, f"{base_url}/chat", json={"question": "q", "answer": "a"}, status=200)
-
-        client.chat("who is anushree")
-
-        assert json.loads(responses.calls[0].request.body) == {"question": "who is anushree"}
