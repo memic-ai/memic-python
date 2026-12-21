@@ -1,5 +1,6 @@
 """Unit tests for the Memic client."""
 
+import json
 import os
 import tempfile
 from unittest.mock import patch
@@ -703,3 +704,27 @@ class TestDefaults:
         with patch.dict(os.environ, {}, clear=True):
             client = Memic(api_key=api_key)
         assert client.base_url == "https://api.memic.ai/api/v1"
+
+
+class TestSearchDefaults:
+    """Tests for search default parameters."""
+
+    @responses.activate
+    def test_search_omits_unset_params_so_api_defaults_apply(self, client: Memic, base_url: str) -> None:
+        """search() only sends top_k/min_score when the caller sets them."""
+        responses.add(responses.POST, f"{base_url}/search", json={"query": "q", "results": {"semantic": []}}, status=200)
+
+        client.search("who is anushree")
+        client.search("who is anushree", top_k=3, min_score=0.5)
+
+        assert json.loads(responses.calls[0].request.body) == {"query": "who is anushree"}
+        assert json.loads(responses.calls[1].request.body) == {"query": "who is anushree", "top_k": 3, "min_score": 0.5}
+
+    @responses.activate
+    def test_chat_omits_unset_params_so_api_defaults_apply(self, client: Memic, base_url: str) -> None:
+        """chat() only sends top_k/min_score when the caller sets them."""
+        responses.add(responses.POST, f"{base_url}/chat", json={"question": "q", "answer": "a"}, status=200)
+
+        client.chat("who is anushree")
+
+        assert json.loads(responses.calls[0].request.body) == {"question": "who is anushree"}

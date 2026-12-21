@@ -377,8 +377,8 @@ class Memic:
         query: str,
         project_id: Optional[str] = None,
         file_ids: Optional[List[str]] = None,
-        top_k: int = 10,
-        min_score: float = 0.7,
+        top_k: Optional[int] = None,
+        min_score: Optional[float] = None,
         filters: Optional[MetadataFilters] = None,
     ) -> SearchResults:
         """Search for content across documents.
@@ -387,8 +387,9 @@ class Memic:
             query: Search query text.
             project_id: Optional project ID to limit search scope.
             file_ids: Optional list of file IDs to search within.
-            top_k: Number of results to return (default: 10, max: 50).
-            min_score: Minimum similarity score threshold (default: 0.7).
+            top_k: Number of results to return (max 50). Omit to use the API default (10).
+            min_score: Minimum similarity score threshold. Omit to use the API default
+                (0.3); relevant matches typically score 0.3-0.6.
             filters: Optional metadata filters (reference_id, page_number, etc.).
 
         Returns:
@@ -406,11 +407,12 @@ class Memic:
             >>> for result in results:
             ...     print(f"[{result.score:.2f}] {result.file_name}: {result.content[:100]}")
         """
-        payload: Dict[str, Any] = {
-            "query": query,
-            "top_k": top_k,
-            "min_score": min_score,
-        }
+        # Only send tuning params the caller set, so the API owns the defaults
+        payload: Dict[str, Any] = {"query": query}
+        if top_k is not None:
+            payload["top_k"] = top_k
+        if min_score is not None:
+            payload["min_score"] = min_score
 
         if project_id:
             payload["project_id"] = project_id
@@ -438,8 +440,8 @@ class Memic:
         self,
         question: str,
         file_ids: Optional[List[str]] = None,
-        top_k: int = 5,
-        min_score: float = 0.2,
+        top_k: Optional[int] = None,
+        min_score: Optional[float] = None,
     ) -> ChatResponse:
         """Ask a question and get an answer grounded in your documents and databases.
 
@@ -449,8 +451,10 @@ class Memic:
         Args:
             question: The question to answer (max 1000 characters).
             file_ids: Optional list of file IDs to restrict document context to.
-            top_k: Number of document chunks to use as context (default: 5, max: 20).
-            min_score: Minimum similarity score for document chunks (default: 0.2).
+            top_k: Number of document chunks to use as context (max 20). Omit to use
+                the API default (5).
+            min_score: Minimum similarity score for document chunks. Omit to use the
+                API default (0.2).
 
         Returns:
             ChatResponse with the answer, citations and routing details.
@@ -459,11 +463,11 @@ class Memic:
             >>> response = client.chat("What were the key findings?")
             >>> print(response.answer)
         """
-        payload: Dict[str, Any] = {
-            "question": question,
-            "top_k": top_k,
-            "min_score": min_score,
-        }
+        payload: Dict[str, Any] = {"question": question}
+        if top_k is not None:
+            payload["top_k"] = top_k
+        if min_score is not None:
+            payload["min_score"] = min_score
         if file_ids:
             payload["file_ids"] = file_ids
 

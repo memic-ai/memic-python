@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-21
+
+### Changed
+
+- `search()` and `chat()` only send `top_k` / `min_score` when you pass them; otherwise the API's defaults apply, so tuning them no longer needs an SDK release. Signatures change from `int`/`float` to `Optional[...] = None`; passing values works exactly as before.
+- Effective `search()` default `min_score` is now the API's 0.3 (the SDK used to send 0.7). With Memic's embedding model, relevant matches typically score 0.3–0.6, so 0.7 returned no results for most queries. Pass `min_score=0.7` to keep the previous behaviour.
+- README and OpenClaw skill examples use `min_score=0.3`.
+
 ## [0.5.0] - 2026-12-20
 
 ### Added
