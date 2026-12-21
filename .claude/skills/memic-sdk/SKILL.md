@@ -157,7 +157,7 @@ print(f"Chunks: {file.total_chunks}")
 results = client.search(
     query="What are the key findings?",
     top_k=10,
-    min_score=0.3,
+    min_score=0.2,
 )
 
 print(f"Found {results.total_results} results in {results.search_time_ms}ms")
@@ -259,7 +259,7 @@ llm = OpenAI()
 
 def ask_with_context(question: str) -> str:
     # 1. Get relevant context from Memic
-    results = memic.search(query=question, top_k=5, min_score=0.3)
+    results = memic.search(query=question, top_k=5, min_score=0.2)
 
     # 2. Format as LLM context
     context = "\n\n".join([
@@ -291,7 +291,7 @@ memic = Memic()
 
 # Instead of loading entire documents into context (thousands of tokens),
 # search for just the relevant chunks (hundreds of tokens)
-results = memic.search(query=user_question, top_k=3, min_score=0.3)
+results = memic.search(query=user_question, top_k=3, min_score=0.2)
 
 # Only inject what's relevant — typically 90%+ token savings vs raw context
 context = "\n".join([r.content for r in results])
@@ -312,7 +312,7 @@ def search_documents(query: str, category: str = None) -> dict:
     results = memic.search(
         query=query,
         top_k=10,
-        min_score=0.3,
+        min_score=0.2,
         filters=filters,
     )
 

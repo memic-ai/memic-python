@@ -389,7 +389,7 @@ class Memic:
             file_ids: Optional list of file IDs to search within.
             top_k: Number of results to return (max 50). Omit to use the API default (10).
             min_score: Minimum similarity score threshold. Omit to use the API default
-                (0.3); relevant matches typically score 0.3-0.6.
+                (0.2); relevant matches typically score 0.3-0.6.
             filters: Optional metadata filters (reference_id, page_number, etc.).
 
         Returns:
